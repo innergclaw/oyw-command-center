@@ -237,7 +237,7 @@ const fileData=(f:File)=>new Promise<string>((ok,no)=>{
 function cleanUrl(u:string){try{const x=new URL(u);return x.protocol==='https:'?x.href:''}catch{return ''}}
 document.addEventListener('submit',async ev=>{
  const f=ev.target as HTMLFormElement
- if(f.id==='login-form'){
+ if(f.getAttribute('id')==='login-form'){
   ev.preventDefault()
   if(busy)return
   const fd=new FormData(f), email=String(fd.get('email')||''), password=String(fd.get('password')||'')
@@ -255,7 +255,7 @@ document.addEventListener('submit',async ev=>{
   finally{busy=false;if(action)action.disabled=false}
   return
  }
- if(f.id!=='edit-form')return
+ if(f.getAttribute('id')!=='edit-form')return
  ev.preventDefault()
  if(busy)return
  const go=f.querySelector<HTMLButtonElement>('button[type=submit]')!
