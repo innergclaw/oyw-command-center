@@ -27,7 +27,7 @@ begin
  if op='home' then
    select lower(email) into emailaddr from auth.users where id=u and email_confirmed_at is not null;
    update oywcc.members set uid=u where email=emailaddr and uid is null;
-   return jsonb_build_object('admin',adm,'clients',coalesce((select jsonb_agg(jsonb_build_object('id',x.id,'name',x.name,'role',case when adm then 'admin' else m.role end) order by x.name) from oywcc.clients x left join oywcc.members m on m.client=x.id and m.uid=u where adm or m.uid is not null),'[]'::jsonb));
+   return jsonb_build_object('admin',adm,'financials',case when adm then (select jsonb_build_object('received',coalesce(sum(cents) filter(where kind='payment'),0),'outstanding',coalesce(sum(cents) filter(where kind='invoice' and status='Outstanding'),0)) from oywcc.items where kind in ('payment','invoice')) else null end,'clients',coalesce((select jsonb_agg(jsonb_build_object('id',x.id,'name',x.name,'role',case when adm then 'admin' else m.role end) order by x.name) from oywcc.clients x left join oywcc.members m on m.client=x.id and m.uid=u where adm or m.uid is not null),'[]'::jsonb));
  end if;
  if op='new_client' and adm then insert into oywcc.clients(name) values(t) returning id into c;return to_jsonb(c); end if;
  if not exists(select from oywcc.clients where id=c) then raise exception 'Workspace unavailable'; end if;

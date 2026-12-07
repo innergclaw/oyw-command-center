@@ -1,4 +1,6 @@
 import {brand} from './brand.js';
+import {monthView} from './calendar.js';
+let monthOffset=0;
 import {sample} from './sample.js';
 const $=s=>document.querySelector(s), app=$('#app'), notice=$('#notice');
 $('#mark').textContent=brand.mark;$('#brand').textContent=brand.name;$('footer span').textContent=brand.agency;document.title=brand.mark+' '+brand.name;
@@ -31,7 +33,7 @@ function creation(k){
 }
 function card(i){
  const r=client.role, parent=data.items.find(x=>x.id===i.project), assigned=data.members.find(m=>m.id===i.assignee);
- let html='<article class="entry"><p class="meta">'+esc(label[i.kind])+' · '+esc(i.status)+(i.due?' · '+esc(i.due):'')+'</p><h3>'+esc(i.title)+'</h3>'+(parent?'<p class="meta">'+esc(parent.title)+'</p>':'')+(i.notes?'<p>'+esc(i.notes)+'</p>':'')+(i.kind==='project'&&i.status==='Imported'?'<p class="meta">Existing project · progress not recorded</p>':i.kind==='project'?'<progress aria-label="Project completion" max="100" value="'+Number(i.progress)+'"></progress> '+Number(i.progress)+'%'+(assigned?' · '+esc(assigned.email):''):'')+
+ let html='<article class="entry" id="item-'+esc(i.id)+'"><p class="meta">'+esc(label[i.kind])+' · '+esc(i.status)+(i.due?' · '+esc(i.due):'')+'</p><h3>'+esc(i.title)+'</h3>'+(parent?'<p class="meta">'+esc(parent.title)+'</p>':'')+(i.notes?'<p>'+esc(i.notes)+'</p>':'')+(i.kind==='project'&&i.status==='Imported'?'<p class="meta">Existing project · progress not recorded</p>':i.kind==='project'?'<progress aria-label="Project completion" max="100" value="'+Number(i.progress)+'"></progress> '+Number(i.progress)+'%'+(assigned?' · '+esc(assigned.email):''):'')+
  (i.cents?'<p>'+fmt(i.cents)+(i.kind==='plan'?' / month':'')+'</p>':'')+(i.url&&/^https:\/\//i.test(i.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(i.url)+'">Open preview</a>':'')+(i.revision?'<p>Revision note: '+esc(i.revision)+'</p>':'')+(i.image?btn('image','View private image',i.id):'');
  if(!demo){
  if(r!=='team'&&reviews.includes(i.kind)&&i.status==='Awaiting approval')html+=details('Review this item',form('review',select('Decision','decision',opt('Approved','Approve')+opt('Revision requested','Request revisions'))+'<label>Consolidated revision note<textarea name="note" maxlength="4000"></textarea></label>','Submit decision',i.id));
@@ -47,7 +49,7 @@ function render(){const admin=home.admin,role=client?.role;$('#exit').hidden=fal
  let html=intro+'<h1>'+esc(client?.name||'Client work')+'</h1>';
  if(!demo&&admin&&client)html+=btn('roster','All client work');
  if(!demo&&admin&&!client)html+=details('Create client workspace',form('new_client',field('Client or business name','title','text','required maxlength="120"'),'Create workspace'));
- if(!client){app.innerHTML=html+(admin?'<h2>Current clients</h2>'+home.clients.map(c=>'<article class="entry"><h3>'+esc(c.name)+'</h3>'+btn('open','Open client work',c.id)+'</article>').join(''):'<p>No workspace is assigned to this account. Ask your agency administrator for access.</p>');return;}
+ if(!client){app.innerHTML=html+(admin?'<div class="stats"><div><b>'+fmt(home.financials.received)+'</b>Payments recorded</div><div><b>'+fmt(home.financials.outstanding)+'</b>Outstanding invoices</div></div><h2>Current clients</h2>'+home.clients.map(c=>'<article class="entry"><h3>'+esc(c.name)+'</h3>'+btn('open','Open client work',c.id)+'</article>').join(''):'<p>No workspace is assigned to this account. Ask your agency administrator for access.</p>');return;}
  html+='<div class="actions"><span>'+esc({admin:'Administrator',client:'Client portal',team:'Team member'}[role])+'</span>'+(!demo&&home.clients.length>1?'<label>Workspace<select id="workspace">'+home.clients.map(c=>opt(c.id,c.name)).join('')+'</select></label>':'')+(!demo?btn('refresh','Refresh'):'')+'</div>';
  const allowed=tabs.filter(t=>(t!=='Access'||admin)&&(t!=='Billing'||role!=='team'));
  if(!allowed.includes(tab))tab='Overview';
@@ -61,7 +63,7 @@ function render(){const admin=home.admin,role=client?.role;$('#exit').hidden=fal
  }else{
  const groups={Projects:['project'],Reviews:['design','website'],Calendar:['content'],Support:['support'],Billing:billing};
  kinds=groups[tab];list=rows.filter(i=>kinds.includes(i.kind));html+='<h2>'+esc(tab==='Calendar'?'Content schedule':tab)+'</h2>';
- if(tab==='Calendar')list.sort((a,b)=>a.due.localeCompare(b.due));
+ if(tab==='Calendar'){const month=monthView(list,monthOffset,esc);html+=month.html;list=month.items.sort((a,b)=>a.due.localeCompare(b.due));}
  if(tab==='Billing'){const sum=f=>fmt(list.filter(f).reduce((n,i)=>n+Number(i.cents),0));html+='<div class="stats"><div><b>'+sum(i=>i.kind==='payment')+'</b>Recorded payments</div><div><b>'+sum(i=>i.kind==='invoice'&&i.status==='Outstanding')+'</b>Outstanding</div></div><p class="meta">Manual ledger. No card charges or automatic renewals.</p>';}
  }
  if(!demo)for(const k of kinds.filter(k=>k!=='payment'&&(admin||k==='support'||(role==='team'&&reviews.includes(k)))))html+=details('Add '+label[k].toLowerCase(),creation(k));
@@ -71,8 +73,9 @@ function render(){const admin=home.admin,role=client?.role;$('#exit').hidden=fal
 async function run(fn){if(busy)return;busy=true;msg('');try{await fn()}catch(e){msg(e.message||'Request failed. Try again.')}finally{busy=false}}
 app.onchange=e=>{if(e.target.id==='workspace')run(async()=>{client=home.clients.find(x=>x.id===e.target.value);await refresh()})};
 app.onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;if(b.dataset.tab){tab=b.dataset.tab;msg('');render();return}const op=b.dataset.action;if(!op)return;run(async()=>{
- if(op==='demo'){demo=true;home={admin:false,clients:[]};client={name:'Juniper Kitchen',role:'client'};data=sample;tab='Overview';render();return}
- if(op==='roster'){client=null;tab='Overview';await refresh();return}
+ if(op==='prev'||op==='next'){monthOffset+=op==='prev'?-1:1;render();return}
+ if(op==='demo'){monthOffset=0;demo=true;home={admin:false,clients:[]};client={name:'Juniper Kitchen',role:'client'};data=sample;tab='Overview';render();return}
+ if(op==='roster'){client=null;tab='Overview';await start();return}
  if(op==='open'){client=home.clients.find(c=>c.id===b.dataset.id);tab='Projects';await refresh();return}
  if(op==='refresh'){await refresh();return}
  if(op==='image'){const file=await rpc('file',{client:client.id,id:b.dataset.id});const img=document.createElement('img');img.alt='Private project reference';img.className='preview';img.src='data:'+file.mime+';base64,'+file.data.replace(/\s/g,'');b.replaceWith(img);return}
