@@ -1,6 +1,6 @@
 # OYW Command Center
 
-GitHub Pages serves `docs/`. Supabase Auth verifies accounts. A single authenticated PostgreSQL endpoint enforces workspace membership and action permissions. No private client names, files or invoices belong in the Pages repository. The demo uses fictional, read-only fixtures.
+GitHub Pages serves `docs/`. Supabase Auth verifies accounts. A single authenticated PostgreSQL endpoint enforces workspace membership and action permissions. No private client names, files or invoices belong in the Pages repository. The interactive demo at /demo/ uses separate, fictional browser-local data. It can switch between administrator, team member, and two client views without reaching a live API.
 
 ## Opening the agency
 
@@ -17,3 +17,7 @@ GitHub Pages serves `docs/`. Supabase Auth verifies accounts. A single authentic
 - Billing is a manual USD ledger. Marking an invoice paid records a payment once. Monthly plans record an agreement, not a payment authorization. Do not enter card details. Stripe Checkout, recurring collection and verified idempotent webhooks require a merchant account, server-only credentials and a separate integration before accepting payments.
 - Email delivery of project notifications, social-network publishing, automated billing, file malware scanning, a restore drill, and a formal security review are not part of this release. Verify Supabase retention, backup coverage, account recovery and email deliverability before relying on this as the sole copy of client work.
 - The locally bundled Supabase browser SDK is distributed under the license in `docs/vendor/`. No runtime CDN dependency.
+
+## Interactive demo source
+
+Build with Node 24: `cd demo-source && npm ci && npm test && APPDEPLOY_VITE_OUT_DIR=../docs/demo npm run build`. Only fictional sample data and browser-local changes are used in this route.
